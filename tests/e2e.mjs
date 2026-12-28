@@ -165,7 +165,7 @@ try {
     ok(info.titleTexts.includes('НАШ ГОД'), 'title shows «НАШ ГОД»');
     ok(info.fontsReady === true, 'Press Start 2P (кириллица) загружен');
     ok(info.audio.unlocked === false, 'до первого тапа звук ещё не разблокирован');
-    ok(info.optional[5] === false && info.optional[6] === false, 'слоты 5/6 выключены без файлов');
+    ok(info.optional[5] === true && info.optional[6] === true, 'сцены 5/6 подключены (фото «Объятия» и «Вкусности»)');
     await shot('01-title');
   });
 
@@ -194,6 +194,8 @@ try {
     await page.evaluate(() => {
       const s = window.__nashGod.getScene('Game');
       for (const e of s.enemies) {
+        e.nextLungeAt = 1e15;
+        e.nextDiveAt = 1e15;
         if (e.type === 'icicle') e.nextJumpAt = 1e15;
         if (e.type === 'grinch') { e.amp = 0; e.minX = e.baseX; e.maxX = e.baseX; }
         if (e.sprite.body) { e.speed = 0; e.dir = 0; e.sprite.body.setVelocityX(0); }
@@ -203,16 +205,17 @@ try {
 
   await step('Клавиатура: бег + прыжок одновременно, инерция', async () => {
     // Бежим влево по свободному участку, чтобы не задеть замороженного снежка справа.
-    await page.evaluate(() => window.__nashGod.getScene('Game').debugTeleport(330, 176));
+    // Свободный участок слева от старта: без врагов и без провала.
+    await page.evaluate(() => window.__nashGod.getScene('Game').debugTeleport(118, 176));
     await page.waitForTimeout(180);
     const start = await playerState();
     await page.keyboard.down('ArrowLeft');
-    await page.waitForTimeout(360);
+    await page.waitForTimeout(300);
     const run = await playerState();
     ok(run.x < start.x - 20, 'героиня разгоняется влево');
     ok(run.onGround === true, 'бежит по земле');
     await page.keyboard.down('Space');
-    await page.waitForTimeout(220);
+    await page.waitForTimeout(200);
     const air = await playerState();
     await page.keyboard.up('Space');
     await page.keyboard.up('ArrowLeft');
@@ -283,6 +286,73 @@ try {
     log(`  после буферного прыжка: feet=${p.feet.toFixed(1)}, vy=${p.vy.toFixed(1)}`);
     ok(p.feet < 155 || p.vy < -40, 'буфер прыжка сработал при приземлении');
     await page.waitForTimeout(900);
+  });
+
+  await step('AI врагов: шире патруль, рывок снежка и наскок гринча', async () => {
+    const walker = await page.evaluate(() => {
+      const s = window.__nashGod.getScene('Game');
+      s.invincibleUntil = 1e15;
+      const e = s.enemies.find((e) => e.zone === 0 && e.type === 'snowball' && !e.dead);
+      const before = e.sprite.x;
+      e.minX = 50; e.maxX = 220; // широкий патруль
+      e.speed = 27; e.nextLungeAt = -1; e.lungeUntil = 0; e.cooldownUntil = 0;
+      e.sprite.body.setVelocity(0, 0);
+      s.debugTeleport(before + 62, 176);
+      return { before, minX: e.minX, maxX: e.maxX, idx: s.enemies.indexOf(e) };
+    });
+    await page.waitForFunction(() => {
+      const s = window.__nashGod.getScene('Game');
+      const e = s.enemies.find((e) => e.zone === 0 && e.type === 'snowball' && !e.dead);
+      return e && e.lungeUntil > 0;
+    }, null, { timeout: 1800 });
+    await page.waitForTimeout(220);
+    const afterLunge = await page.evaluate(() => {
+      const s = window.__nashGod.getScene('Game');
+      const e = s.enemies.find((e) => e.zone === 0 && e.type === 'snowball' && !e.dead);
+      return { x: e.sprite.x, lungeDir: e.lungeDir, x2: s.player.x };
+    });
+    log('  walker lunge:', JSON.stringify({ before: walker.before, after: afterLunge, range: walker.maxX - walker.minX }));
+    ok(walker.maxX - walker.minX >= 120, 'патруль снежка стал шире (туда-сюда по площадке)');
+    ok(afterLunge.x > walker.before + 4, 'снежок сделал рывок в сторону героини');
+
+    // Гринч: короткий наскок к игроку и возврат в небо.
+    const fly = await page.evaluate(() => {
+      const s = window.__nashGod.getScene('Game');
+      const e = s.enemies.find((e) => e.type === 'grinch' && !e.dead);
+      e.minX = e.baseX - 55; e.maxX = e.baseX + 55; e.amp = 8; e.nextDiveAt = -1; e.diveUntil = 0; e.cooldownUntil = 0;
+      const p = s.player;
+      s.debugTeleport(e.baseX - 38, 160);
+      s.invincibleUntil = 1e15;
+      return { baseX: e.baseX, baseY: e.baseY, groundY: e.groundY, px: p.x };
+    });
+    await page.waitForFunction(() => {
+      const s = window.__nashGod.getScene('Game');
+      const e = s.enemies.find((e) => e.type === 'grinch' && !e.dead);
+      return e && e.diveUntil > 0;
+    }, null, { timeout: 2000 });
+    await page.waitForTimeout(260);
+    const afterDive = await page.evaluate(() => {
+      const s = window.__nashGod.getScene('Game');
+      const e = s.enemies.find((e) => e.type === 'grinch' && !e.dead);
+      return { x: e.sprite.x, y: e.sprite.y, diveUntil: e.diveUntil, px: s.player.x };
+    });
+    log('  grinch dive:', JSON.stringify({ start: fly, after: afterDive }));
+    ok(Math.abs(afterDive.x - fly.px) < Math.abs(fly.baseX - fly.px), 'гринч подлетел ближе к героине');
+    ok(afterDive.y > fly.baseY + 2, 'гринч нырнул ниже в попытке наскока');
+
+    // Возвращаем врагов в замороженное состояние для точных проверок механики.
+    await page.evaluate(() => {
+      const s = window.__nashGod.getScene('Game');
+      s.invincibleUntil = 0;
+      for (const e of s.enemies) {
+        e.nextLungeAt = 1e15; e.nextDiveAt = 1e15; e.lungeUntil = 0; e.diveUntil = 0;
+        if (e.type === 'grinch') { e.amp = 0; e.minX = e.baseX; e.maxX = e.baseX; }
+        if (e.type === 'icicle') e.nextJumpAt = 1e15;
+        if (e.sprite.body) { e.speed = 0; e.dir = 0; e.sprite.body.setVelocity(0, 0); }
+      }
+      s.debugTeleport(300, 176);
+    });
+    await page.waitForTimeout(250);
   });
 
   await step('Урон сбоку: отбрасывание, −1 сердце, неуязвимость 1 с', async () => {
@@ -541,6 +611,14 @@ try {
     ok(winter.dead === false, 'зимой колючка не побеждается прыжком сверху');
     ok(winter.marker === 'snowflake_icon', 'у колючки зимний значок');
     ok(winter.bridges.every((b) => b.ice && !b.vine), 'мостики — лёд');
+    // Отводим героиню на соседнюю площадку, чтобы она не приземлилась на колючку
+    // ещё раз в момент смены сезона — проверяем именно уязвимость весной.
+    await page.evaluate(() => {
+      const s = window.__nashGod.getScene('Game');
+      s.debugTeleport(3090, 160);
+      s.invincibleUntil = 1e15;
+    });
+    await page.waitForTimeout(320);
     await page.keyboard.press('e');
     await page.waitForTimeout(500);
     const spring = await page.evaluate(() => {
@@ -574,6 +652,7 @@ try {
     await page.waitForTimeout(550);
     const back = await page.evaluate(() => window.__nashGod.getScene('Game').season);
     ok(back === 'winter', 'сезон возвращается в зиму');
+    await page.evaluate(() => { window.__nashGod.getScene('Game').invincibleUntil = 0; });
     await page.waitForTimeout(500);
   });
 
@@ -643,9 +722,9 @@ try {
     }
   });
 
-  await step('Слоты 5–6 без файлов: заглушки, затем финал', async () => {
+  await step('Сцены 5–6: настоящие фото «Объятия» и «Вкусности», затем финал', async () => {
     for (let i = 4; i < 6; i++) {
-      log(`  — слот ${i + 1}`);
+      log(`  — сцена ${i + 1}`);
       await page.evaluate((zi) => window.__nashGod.getScene('Game').debugFinishEnemies(zi), i);
       await page.waitForTimeout(500);
       await page.evaluate((zi) => {
@@ -657,14 +736,17 @@ try {
       await page.waitForFunction(() => window.__nashGod.getScene('Album')?.canAdvance === true, null, { timeout: 10000 });
       const a = await albumState();
       log('    slot:', JSON.stringify({ zone: a.zoneIndex, hasFrames: a.hasFrames, caption: a.caption }));
-      ok(a.zoneIndex === i && a.hasFrames === false, `слот ${i + 1}: без файла показывается заглушка`);
-      ok(a.caption.includes(i === 4 ? 'Объятия' : 'Вкусности'), `слот ${i + 1}: подпись слота на месте`);
-      await shot(`album-${i + 1}-slot`);
+      ok(a.zoneIndex === i && a.hasFrames === true, `сцена ${i + 1}: фото-лист подключён`);
+      ok(a.frameLog.length === 4, `сцена ${i + 1}: проиграны 4 кадра лёгкой анимации фото`);
+      ok(a.caption === (i === 4 ? 'Объятия' : 'Вкусности'), `сцена ${i + 1}: подпись «${i === 4 ? 'Объятия' : 'Вкусности'}»`);
+      const gaps = a.frameLog.slice(1).map((f, k) => f.at - a.frameLog[k].at);
+      ok(gaps.every((g) => g >= 560 && g <= 900), `сцена ${i + 1}: кадры фото сменяются ~700 мс`);
+      await shot(`album-${i + 1}`);
       await tap(300, 120);
       await waitNoScene('Album', 5000);
       await page.waitForTimeout(450);
       const a2 = await page.evaluate(() => window.__nashGod.activeScenes());
-      ok(a2.includes('Game') || a2.includes('Finale'), `слот ${i + 1}: альбом закрывается`);
+      ok(a2.includes('Game') || a2.includes('Finale'), `сцена ${i + 1}: альбом закрывается`);
     }
   });
 

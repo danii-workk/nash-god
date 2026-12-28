@@ -54,6 +54,8 @@ try {
   await page.evaluate(() => {
     const s = window.__nashGod.getScene('Game');
     for (const e of s.enemies) {
+      e.nextLungeAt = 1e15;
+      e.nextDiveAt = 1e15;
       if (e.type === 'icicle') e.nextJumpAt = 1e15;
       if (e.sprite.body) { e.speed = 0; e.dir = 0; e.sprite.body.setVelocityX(0); }
     }

@@ -31,6 +31,7 @@ export default class AlbumScene extends Phaser.Scene {
     this.timers = [];
     this.frameLog = [];
     this.confetti = [];
+    this.floaters = [];
     this.hintShown = false;
   }
 
@@ -145,7 +146,7 @@ export default class AlbumScene extends Phaser.Scene {
     }
 
     // Для квадратной первой сцены — маленькие сердечки на полях.
-    if (isSquare && !placeholder) {
+    if (pw < 200 && !placeholder) {
       const spots = [
         [-84, -33, 11, -8], [-97, -17, 8, 7], [-82, 2, 9, -5],
         [84, -33, 11, 8], [97, -17, 8, -7], [82, 2, 9, 5],
@@ -237,6 +238,10 @@ export default class AlbumScene extends Phaser.Scene {
       this.startConfetti();
       audio.sfx('heart');
     }
+    // Сцены 5/6 — настоящие фото: добавляем тёплые парящие сердечки/искры.
+    if (this.hasFrames && this.zoneIndex >= 4) {
+      this.startFloaters();
+    }
   }
 
   setFrame(i, initial = false) {
@@ -315,6 +320,24 @@ export default class AlbumScene extends Phaser.Scene {
     }
   }
 
+  startFloaters() {
+    for (let i = 0; i < 12; i++) {
+      const isHeart = i % 3 !== 0;
+      const img = this.add
+        .image(24 + Math.random() * (VIEW_W - 48), 20 + Math.random() * 190, isHeart ? 'ui/heart' : 'star_small')
+        .setDepth(24)
+        .setAlpha(0.35 + Math.random() * 0.35)
+        .setScale((isHeart ? 0.45 : 0.9) + Math.random() * 0.25)
+        .setAngle(-14 + Math.random() * 28);
+      this.floaters.push({
+        img,
+        vy: -(8 + Math.random() * 12),
+        drift: 5 + Math.random() * 9,
+        phase: Math.random() * Math.PI * 2,
+      });
+    }
+  }
+
   update(time, delta) {
     const dt = Math.min(delta, 50) / 1000;
 
@@ -335,6 +358,17 @@ export default class AlbumScene extends Phaser.Scene {
         if (c.img.y > VIEW_H + 8) {
           c.img.y = -8 - Math.random() * 24;
           c.img.x = Math.random() * VIEW_W;
+        }
+      }
+    }
+
+    if (this.floaters.length && (this.phase === 'play' || this.phase === 'hold' || this.phase === 'wait')) {
+      for (const f of this.floaters) {
+        f.img.y += f.vy * dt;
+        f.img.x += Math.sin(time * 0.0012 + f.phase) * f.drift * dt;
+        if (f.img.y < -10) {
+          f.img.y = VIEW_H + 8;
+          f.img.x = 24 + Math.random() * (VIEW_W - 48);
         }
       }
     }

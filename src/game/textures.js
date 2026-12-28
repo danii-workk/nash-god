@@ -185,7 +185,7 @@ export function createRuntimeTextures(scene) {
 }
 
 /** Создать CanvasTexture-кадры из необязательного листа (4 равных кадра в ряд). */
-export function sliceOptionalSheet(scene, which) {
+export function sliceOptionalSheet(scene, which, targetW = 248, targetH = 127) {
   const rawKey = `opt_album${which}`;
   if (!scene.textures.exists(rawKey)) return false;
   const src = scene.textures.get(rawKey).getSourceImage();
@@ -193,8 +193,6 @@ export function sliceOptionalSheet(scene, which) {
   const width = source?.width ?? 0;
   const height = source?.height ?? 0;
   if (!width || !height) return false;
-  const targetW = 248;
-  const targetH = 127;
   const srcW = width / 4;
   const srcH = height;
   const scale = Math.max(targetW / srcW, targetH / srcH);

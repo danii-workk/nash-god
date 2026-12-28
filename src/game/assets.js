@@ -65,6 +65,11 @@ for (let i = 1; i <= 4; i++) {
   }
 }
 
+// Настоящий цикл ходьбы героини (8 кадров, PixelLab → 48×64).
+for (let i = 0; i < 8; i++) {
+  BASE_IMAGES[`char/girl_walk_${i}`] = `characters/girl_walk_${i}.png`;
+}
+
 function ALBUM_FOLDER(i) {
   return ({ 1: '1_meet', 2: '2_walk', 3: '3_flowers', 4: '4_home' })[i] ?? '';
 }
@@ -135,7 +140,7 @@ export const ALBUM_SCENES = [
     title: 'Объятия',
     prefix: 'album5',
     optional: 5,
-    frameW: 248,
+    frameW: 100,
     frameH: 127,
     interval: 700,
     sway: false,
@@ -148,7 +153,7 @@ export const ALBUM_SCENES = [
     title: 'Вкусности',
     prefix: 'album6',
     optional: 6,
-    frameW: 248,
+    frameW: 124,
     frameH: 127,
     interval: 700,
     sway: false,

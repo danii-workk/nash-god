@@ -55,7 +55,7 @@ const ZONE_DEFS = [
     bridges: [{ x0: 150, x1: 210, y: 176 }],
     springs: [{ x: 250, y: 176 }],
     enemies: [
-      { type: 'snowball', x: 70, minX: 30, maxX: 122 },
+      { type: 'snowball', x: 245, minX: 232, maxX: 320 },
       { type: 'icicle', x: 310 },
       { type: 'snowball', x: 462, minX: 420, maxX: 540 },
       { type: 'icicle', x: 678 },
@@ -83,7 +83,7 @@ const ZONE_DEFS = [
     bridges: [{ x0: 130, x1: 220, y: 176 }],
     springs: [{ x: 280, y: 176 }],
     enemies: [
-      { type: 'snowball', x: 62, minX: 24, maxX: 108 },
+      { type: 'snowball', x: 242, minX: 230, maxX: 305 },
       { type: 'icicle', x: 324 },
       { type: 'grinch', x: 468, minX: 438, maxX: 500, anchorY: 142, amp: 8 },
       { type: 'grinch', x: 660, minX: 630, maxX: 690, anchorY: 158, amp: 8 },
@@ -112,7 +112,7 @@ const ZONE_DEFS = [
     bridges: [{ x0: 120, x1: 180, y: 176 }],
     springs: [{ x: 210, y: 176 }],
     enemies: [
-      { type: 'snowball', x: 64, minX: 26, maxX: 110 },
+      { type: 'snowball', x: 236, minX: 210, maxX: 270 },
       { type: 'spiky', x: 286, minX: 240, maxX: 326, speed: 17 },
       { type: 'grinch', x: 432, minX: 404, maxX: 468, anchorY: 142, amp: 8 },
       { type: 'spiky', x: 632, minX: 594, maxX: 694, speed: 17 },
@@ -176,7 +176,7 @@ const ZONE_DEFS = [
     ],
     springs: [{ x: 418, y: 160 }],
     enemies: [
-      { type: 'snowball', x: 60, minX: 24, maxX: 90 },
+      { type: 'snowball', x: 570, minX: 552, maxX: 636 },
       { type: 'icicle', x: 220 },
       { type: 'spiky', x: 380, minX: 362, maxX: 400, speed: 15 },
       { type: 'grinch', x: 590, minX: 560, maxX: 630, anchorY: 158, amp: 8 },

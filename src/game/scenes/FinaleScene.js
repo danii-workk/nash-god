@@ -35,6 +35,7 @@ export default class FinaleScene extends Phaser.Scene {
     this.phase = 'enter';
     this.heroX = -26;
     this.walkT = 0;
+    this.walkFrameT = 0;
     this.typed = 0;
     this.lastTypeTick = 0;
     this.fullDialogue = 'Спасибо за этот год. Я люблю тебя ♥';
@@ -135,7 +136,11 @@ export default class FinaleScene extends Phaser.Scene {
   beginDialogue() {
     this.phase = 'greet';
     this.heroX = GIRL_STAND_X;
+    this.girl.setTexture('char/girl');
     this.girl.x = GIRL_STAND_X;
+    this.girl.y = FEET_Y;
+    this.girl.setAngle(0);
+    this.girl.setScale(1, 1);
     this.girl.setFlipX(false);
     // Он ждёт её с протянутой рукой.
     this.boy.setTexture('char/boy_offer').setFlipX(false);
@@ -348,6 +353,7 @@ export default class FinaleScene extends Phaser.Scene {
       // ждём затемнение/вступление
     } else if (this.phase === 'walkin') {
       this.walkT += dt;
+      this.walkFrameT += dt * 10.5;
       this.heroX += 82 * dt;
       if (this.heroX >= GIRL_STAND_X) {
         this.heroX = GIRL_STAND_X;
@@ -355,8 +361,10 @@ export default class FinaleScene extends Phaser.Scene {
       }
       this.girl.x = this.heroX;
       this.girl.y = FEET_Y + Math.round(Math.sin(this.walkT * 11) * 1.5);
-      this.girl.setAngle(2.5 + Math.sin(this.walkT * 11) * 1.8);
-      this.girl.setScale(1, 1 + Math.sin(this.walkT * 22) * 0.02);
+      const walkKey = `char/girl_walk_${Math.floor(this.walkFrameT) % 8}`;
+      if (this.textures.exists(walkKey) && this.girl.texture.key !== walkKey) this.girl.setTexture(walkKey);
+      this.girl.setAngle(1.5);
+      this.girl.setScale(1, 1);
       this.shadowGirl.x = this.heroX;
     } else if (this.phase === 'greet' || this.phase === 'typing' || this.phase === 'ready') {
       // Лёгкое дыхание героев, пока облачко печатает.

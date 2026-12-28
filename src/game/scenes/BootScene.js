@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BASE_IMAGES, OPTIONAL_ALBUM_SHEETS } from '../assets.js';
+import { BASE_IMAGES, OPTIONAL_ALBUM_SHEETS, ALBUM_SCENES } from '../assets.js';
 import { createRuntimeTextures, sliceOptionalSheet } from '../textures.js';
 import { pixelText } from '../ui.js';
 import { VIEW_W, VIEW_H } from '../constants.js';
@@ -53,10 +53,12 @@ export default class BootScene extends Phaser.Scene {
     let has5 = false;
     let has6 = false;
     if (this.optional[5] && this.textures.exists('opt_album5')) {
-      has5 = sliceOptionalSheet(this, 5);
+      const m = ALBUM_SCENES.find((s) => s.optional === 5);
+      has5 = sliceOptionalSheet(this, 5, m.frameW, m.frameH);
     }
     if (this.optional[6] && this.textures.exists('opt_album6')) {
-      has6 = sliceOptionalSheet(this, 6);
+      const m = ALBUM_SCENES.find((s) => s.optional === 6);
+      has6 = sliceOptionalSheet(this, 6, m.frameW, m.frameH);
     }
     this.registry.set('optionalAlbum', { 5: has5, 6: has6 });
 

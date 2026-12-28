@@ -72,6 +72,7 @@ export default class GameScene extends Phaser.Scene {
     this.joyStart = -1;
     this.joyUntil = -1;
     this.runPhase = 0;
+    this.walkCycle = 0;
     this.lastDustAt = 0;
     this.lastMemoryHintAt = -1e9;
     this.lastBarrierHintAt = -1e9;
@@ -213,8 +214,9 @@ export default class GameScene extends Phaser.Scene {
     c.add([shadow, paper]);
     const key = `album${zoneIndex + 1}_0`;
     if (this.textures.exists(key)) {
-      const square = zoneIndex === 0;
-      const photo = this.add.image(0, -2, key).setDisplaySize(square ? 13 : 18, square ? 13 : 12);
+      const compact = zoneIndex === 0 || zoneIndex >= 4;
+      const pw = zoneIndex === 0 ? 13 : zoneIndex === 4 ? 10 : 12;
+      const photo = this.add.image(0, -2, key).setDisplaySize(compact ? pw : 18, compact ? 13 : 12);
       c.add(photo);
     } else {
       const heart = this.add.image(0, -2, 'ui/heart').setDisplaySize(12, 12);
@@ -301,12 +303,42 @@ export default class GameScene extends Phaser.Scene {
       const hit = ENEMY_HIT[def.type];
       const isFly = def.type === 'grinch';
       let groundY = null;
+      let minX = def.minX;
+      let maxX = def.maxX;
+      let startX = def.x;
+      const zoneStart = def.zone * ZONE_W;
+      const zoneBarrier = this.level.barriers[def.zone]?.x ?? (zoneStart + ZONE_W - 12);
+      if (isFly) {
+        // Гринчи летают шире и могут делать короткие выпады к героине.
+        const half = Math.min(58, Math.max(46, (def.maxX - def.minX) / 2 + 24));
+        minX = Math.max(zoneStart + 82, def.x - half);
+        maxX = Math.min(zoneBarrier - 32, def.x + half);
+        groundY = (def.anchorY ?? def.y) + 18;
+      } else {
+        const ground = this.level.grounds.find((g) => g.zone === def.zone && def.x >= g.x0 && def.x <= g.x1);
+        if (ground) {
+          groundY = ground.y;
+          if (def.type === 'icicle') {
+            // Прыгуны патрулируют чуть шире и подпрыгивают в сторону героини.
+            minX = Math.max(zoneStart + 24, ground.x0 + 22, def.x - 34);
+            maxX = Math.min(zoneBarrier - 26, ground.x1 - 22, def.x + 34);
+            minX = Math.max(minX, zoneStart + 82);
+            startX = Math.max(startX, minX + 12);
+          } else {
+            // Снежки и колючки гуляют почти по всей своей площадке.
+            minX = Math.max(zoneStart + 82, ground.x0 + 24);
+            maxX = Math.min(zoneBarrier - 28, ground.x1 - 24);
+            // Не ставим монстрика на голову героине при входе в зону.
+            if (startX < minX + 12) startX = minX + 12;
+            if (maxX < startX + 26) maxX = Math.min(zoneBarrier - 16, startX + 26);
+          }
+        }
+      }
       let s;
       if (isFly) {
         s = this.add.sprite(def.x, def.anchorY ?? def.y, tex).setOrigin(0.5, 1);
       } else {
-        groundY = this.groundYAt(def.x, def.zone);
-        s = this.physics.add.sprite(def.x, groundY, tex).setOrigin(0.5, 1);
+        s = this.physics.add.sprite(startX, groundY, tex).setOrigin(0.5, 1);
         s.body.setSize(hit.w, hit.h, true);
         s.body.setOffset((48 - hit.w) / 2, 32 - hit.h);
         s.body.setMaxVelocity(300, 520);
@@ -315,12 +347,12 @@ export default class GameScene extends Phaser.Scene {
 
       let shadow = null;
       if (!isFly) {
-        shadow = this.add.image(def.x, groundY + 1, 'shadow').setDisplaySize(18, 5).setAlpha(0.32).setDepth(17);
+        shadow = this.add.image(startX, groundY + 1, 'shadow').setDisplaySize(18, 5).setAlpha(0.32).setDepth(17);
       }
       let marker = null;
       if (def.type === 'spiky') {
         marker = this.add
-          .image(def.x, s.y - 37, this.season === 'spring' ? 'leaf_icon' : 'snowflake_icon')
+          .image(startX, s.y - 37, this.season === 'spring' ? 'leaf_icon' : 'snowflake_icon')
           .setDisplaySize(10, 10)
           .setDepth(19)
           .setAlpha(0.9);
@@ -334,12 +366,19 @@ export default class GameScene extends Phaser.Scene {
         hitH: hit.h,
         dead: false,
         groundY,
-        baseX: def.x,
+        minX,
+        maxX,
+        baseX: isFly ? def.x : startX,
         baseY: isFly ? (def.anchorY ?? def.y) : groundY,
         dir: def.type === 'spiky' ? -1 : 1,
         speed: def.speed ?? (def.type === 'snowball' ? 27 : 16),
         phase: Math.random() * Math.PI * 2,
         nextJumpAt: 500 + Math.random() * 900,
+        nextLungeAt: 0,
+        nextDiveAt: 0,
+        lungeUntil: 0,
+        diveUntil: 0,
+        attackFlashUntil: 0,
         cooldownUntil: 0,
         homeY: isFly ? (def.anchorY ?? def.y) : groundY,
       };
@@ -842,30 +881,99 @@ export default class GameScene extends Phaser.Scene {
 
   updateEnemies(time, dt) {
     const t = time / 1000;
+    const pFeet = this.player.y + 22;
     for (const e of this.enemies) {
       if (e.dead) continue;
       const s = e.sprite;
+      const dx = this.player.x - s.x;
+      const dy = pFeet - s.y;
+
       if (e.type === 'grinch') {
+        if (!e.nextDiveAt) e.nextDiveAt = time + 1000 + Math.random() * 900;
         const half = ((e.maxX - e.minX) * 0.5) || 22;
         const cx = (e.minX + e.maxX) * 0.5;
-        s.y = e.baseY + Math.sin(t * 1.9 + e.phase) * (e.amp ?? 8);
-        s.x = cx + Math.sin(t * 0.78 + e.phase * 1.3) * half * 0.75;
-        s.flipX = Math.cos(t * 0.78 + e.phase * 1.3) < 0;
-      } else if (e.type === 'icicle') {
-        if (s.body.blocked.down && time >= e.nextJumpAt && time >= e.cooldownUntil) {
-          s.body.setVelocityY(-238);
-          e.nextJumpAt = time + 1050 + Math.random() * 700;
+        const near = Math.abs(dx) < 88 && Math.abs(dy) < 84;
+        if (near && time >= e.nextDiveAt && time >= e.cooldownUntil) {
+          // Короткий выпад-наскок в сторону героини; потом гринч возвращается в небо.
+          e.diveUntil = time + 780;
+          e.nextDiveAt = time + 2300 + Math.random() * 1000;
+          e.attackFlashUntil = time + 150;
         }
-        s.flipX = this.player.x < s.x;
+        const diving = time < e.diveUntil;
+        let tx = cx + Math.sin(t * 1.05 + e.phase) * half * 0.85;
+        let ty = e.baseY + Math.sin(t * 2.4 + e.phase) * (e.amp ?? 8);
+        if (diving) {
+          const gY = e.groundY ?? (e.baseY + 18);
+          tx = clamp(this.player.x, e.minX, e.maxX);
+          ty = clamp(pFeet + 2, e.baseY - 12, gY - 8);
+        }
+        s.x += (tx - s.x) * Math.min(1, dt * (diving ? 4.2 : 2.2));
+        s.y += (ty - s.y) * Math.min(1, dt * (diving ? 4.2 : 2.9));
+        s.flipX = diving ? dx < 0 : Math.cos(t * 1.05 + e.phase) < 0;
+        // Лёгкое трепыхание и наклон — «анимация» полёта.
+        s.angle = Math.sin(t * 12 + e.phase) * (diving ? 6 : 3.5);
+        s.setScale(1 + Math.sin(t * 13 + e.phase) * 0.055, 1 - Math.sin(t * 13 + e.phase) * 0.05);
+      } else if (e.type === 'icicle') {
+        const onG = s.body.blocked.down;
+        const near = Math.abs(dx) < 82 && Math.abs(dy) < 58;
+        if (onG) {
+          s.body.setVelocityX(0);
+          s.angle = 0;
+          if (time >= e.nextJumpAt && time >= e.cooldownUntil) {
+            // Прыгун прыгает в сторону героини, если она рядом, иначе — туда-сюда по площадке.
+            if (near) e.dir = Math.sign(dx) || e.dir || 1;
+            else if (s.x <= e.minX + 2) e.dir = 1;
+            else if (s.x >= e.maxX - 2) e.dir = -1;
+            else if (!e.dir) e.dir = 1;
+            s.body.setVelocityX(e.dir * (near ? 64 : 34));
+            s.body.setVelocityY(-205);
+            e.nextJumpAt = time + 850 + Math.random() * 650;
+            e.attackFlashUntil = time + 150;
+            this.fx.burst(s.x, s.y - 2, {
+              texture: 'dust', colors: [0xe8f4ff, 0xc9e5ff], count: 4,
+              speed: [10, 36], angle: [-Math.PI * 0.9, -Math.PI * 0.1], gravity: 30, life: [200, 400], scale: [0.5, 1],
+            });
+          }
+          s.flipX = e.dir < 0;
+        } else {
+          s.angle = (e.dir || 1) * 6;
+          if (s.x <= e.minX) { s.x = e.minX; s.body.setVelocityX(0); e.dir = 1; }
+          else if (s.x >= e.maxX) { s.x = e.maxX; s.body.setVelocityX(0); e.dir = -1; }
+        }
       } else {
-        // снежок / колючка — ходят по своему участку.
-        if (s.x <= e.minX) e.dir = 1;
-        else if (s.x >= e.maxX) e.dir = -1;
-        if (s.body.blocked.left) e.dir = 1;
-        if (s.body.blocked.right) e.dir = -1;
-        s.body.setVelocityX(e.dir * e.speed);
+        // Снежок / колючка: широкий патруль + короткие попытки наскока.
+        if (!e.nextLungeAt) e.nextLungeAt = time + 700 + Math.random() * 900;
+        const near = Math.abs(dx) < 72 && Math.abs(dy) < 44;
+        if (near && time >= e.nextLungeAt && time >= e.cooldownUntil) {
+          e.lungeUntil = time + 380;
+          e.lungeDir = Math.sign(dx) || e.dir || 1;
+          e.nextLungeAt = time + 1650 + Math.random() * 900;
+          e.attackFlashUntil = time + 180;
+          if (s.body.blocked.down) s.body.setVelocityY(-152);
+          this.fx.burst(s.x, s.y - 2, {
+            texture: 'dust', colors: [0xe8f4ff, 0xc9e5ff], count: 4,
+            speed: [10, 38], angle: [-Math.PI * 0.9, -Math.PI * 0.1], gravity: 30, life: [200, 420], scale: [0.5, 1],
+          });
+        }
+        const lunging = time < e.lungeUntil;
+        let dir = e.dir || 1;
+        if (lunging) dir = e.lungeDir || dir;
+        else if (near) dir = Math.sign(dx) || dir;
+        if (s.x <= e.minX) dir = 1;
+        else if (s.x >= e.maxX) dir = -1;
+        if (s.body.blocked.left) dir = 1;
+        if (s.body.blocked.right) dir = -1;
+        e.dir = dir;
+        s.body.setVelocityX(dir * e.speed * (lunging ? 2.1 : near ? 1.35 : 0.9));
         s.flipX = e.dir < 0;
-        s.angle = Math.sin(t * 6 + e.phase) * 3.2;
+        if (e.type === 'spiky') s.angle += dt * 75 * dir;
+        else s.angle = Math.sin(t * 7 + e.phase) * (lunging ? 9 : 4.2);
+      }
+
+      if (time < e.attackFlashUntil) {
+        s.setTint(0xffd2c2);
+      } else if (e.type !== 'grinch') {
+        s.clearTint();
       }
       if (e.shadow) {
         e.shadow.x = s.x;
@@ -1342,6 +1450,7 @@ export default class GameScene extends Phaser.Scene {
     let sx = 1;
     let sy = 1;
     let angle = 0;
+    let textureKey = 'char/girl';
 
     if (this.joyUntil > time && this.joyStart > 0) {
       // Радость: 4 процедурных фазы (кадров радости в исходниках нет).
@@ -1356,6 +1465,7 @@ export default class GameScene extends Phaser.Scene {
       angle = frames[phase].a;
       sx = frames[phase].sx;
       sy = frames[phase].sy;
+      this.walkCycle = 0;
     } else if (!onGround) {
       // Прыжок: 2 фазы — взлёт (вытягивание) и падение (сплюскивание).
       if (vy < 0) {
@@ -1368,17 +1478,26 @@ export default class GameScene extends Phaser.Scene {
         angle = this.facing * 2;
       }
       angle += clamp(vx / PHYS.maxSpeed, -1, 1) * 3;
+      this.walkCycle = 0;
     } else if (Math.abs(vx) > 16) {
-      // Бег: 6 процедурных фаз покачивания/наклона (кадров бега в исходниках нет).
-      this.runPhase += dt * (8.5 + Math.abs(vx) * 0.04);
-      const p = Math.floor(((this.runPhase % (Math.PI * 2)) / (Math.PI * 2)) * 6);
-      const bob = [0, -1.7, -2.4, -1.1, 0, -1.5];
-      const tilt = [2.4, 3.5, 3.0, 2.0, 2.6, 3.4];
-      const stretch = [1.005, 1.03, 1.0, 0.99, 1.015, 1.04];
-      yOff = bob[p];
-      angle = this.facing * tilt[p];
-      sy = stretch[p];
-      sx = 1 - (stretch[p] - 1) * 0.6;
+      if (this.textures.exists('char/girl_walk_0')) {
+        // Настоящий 8-кадровый цикл ходьбы (PixelLab); скорость шага зависит от разгона.
+        this.runPhase = 0;
+        this.walkCycle += dt * (8.5 + Math.abs(vx) * 0.035);
+        textureKey = `char/girl_walk_${Math.floor(this.walkCycle) % 8}`;
+        angle = this.facing * 1.2;
+      } else {
+        // Запасной вариант: 6 процедурных фаз покачивания/наклона.
+        this.runPhase += dt * (8.5 + Math.abs(vx) * 0.04);
+        const p = Math.floor(((this.runPhase % (Math.PI * 2)) / (Math.PI * 2)) * 6);
+        const bob = [0, -1.7, -2.4, -1.1, 0, -1.5];
+        const tilt = [2.4, 3.5, 3.0, 2.0, 2.6, 3.4];
+        const stretch = [1.005, 1.03, 1.0, 0.99, 1.015, 1.04];
+        yOff = bob[p];
+        angle = this.facing * tilt[p];
+        sy = stretch[p];
+        sx = 1 - (stretch[p] - 1) * 0.6;
+      }
       if (time - this.lastDustAt > PHYS.runDustMs) {
         this.lastDustAt = time;
         this.fx.burst(this.player.x - this.facing * 6, feet - 1, {
@@ -1389,6 +1508,7 @@ export default class GameScene extends Phaser.Scene {
     } else {
       // Покой: 2 фазы лёгкого дыхания.
       this.runPhase = 0;
+      this.walkCycle = 0;
       const p = Math.floor(time / 650) % 2;
       yOff = p ? -1 : 0;
       sy = p ? 1.012 : 1;
@@ -1397,6 +1517,7 @@ export default class GameScene extends Phaser.Scene {
     if (this.hurtStunUntil > time) angle += this.facing * -6;
     if (locked && this.respawning) sx = sy = 1;
 
+    if (this.girl.texture.key !== textureKey) this.girl.setTexture(textureKey);
     this.girl.setFlipX(this.facing < 0);
     this.girl.setPosition(Math.round(this.player.x), Math.round(feet + yOff));
     this.girl.setAngle(angle);
