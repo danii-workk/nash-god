@@ -71,7 +71,7 @@ npm run preview -- --host   # локальная проверка собранн
 - **Звук:** собственный WebAudio-движок без внешних файлов: 4 настроения + 18 SFX, старт после первого тапа,
   пауза при сворачивании, mute с запоминанием. См. [docs/AUDIO.md](docs/AUDIO.md).
 - **PWA:** манифест, иконки 192/512/180/32, standalone, landscape, theme-color; на iPhone — `apple-touch-icon`.
-- **Деплой:** GitHub Actions → GitHub Pages, `base: './'` и относительные пути — работает в подкаталоге.
+- **Деплой:** production-сборка опубликована в ветку `gh-pages` → GitHub Pages; `base: './'` и относительные пути — работает в подкаталоге.
 
 ## Обработка арта
 
@@ -136,9 +136,13 @@ node tests/visual.mjs       # скриншоты всех зон и весенн
 
 ## Деплой на GitHub Pages
 
-Workflow: [.github/workflows/deploy.yml](.github/workflows/deploy.yml). При пуше в `main`:
-`npm ci` → `npm run build` → проверка, что `dist/index.html` ссылается на `./bundle/...` → upload-pages-artifact → deploy-pages.
-В настройках репозитория Pages должен быть источник **GitHub Actions** (уже настроено для `danii-workk/nash-god`).
+Сборка опубликована в ветку `gh-pages` репозитория `danii-workk/nash-god`; в настройках Pages источник —
+ветка `gh-pages`, папка `/` (уже настроено). Обновление после правок: `npm run build`, затем содержимое `dist/`
+(плюс `.nojekyll`) коммитится в ветку `gh-pages` и пушится в `origin`.
+
+GitHub Actions-workflow не добавлен в репозиторий: текущий OAuth-токен `gh` не имеет scope `workflow`,
+и GitHub отклоняет push файлов `.github/workflows/*`. Готовый шаблон лежит в `docs/github-pages-workflow.yml` —
+его можно добавить вручную через веб-интерфейс/токен со scope `workflow` и переключить источник Pages на Actions.
 
 Почему работает в подкаталоге: `base: './'` в `vite.config.js`, все ассеты грузятся по относительным путям
 (`characters/girl.png`, `bg/...`), манифест и иконки — тоже относительные; проверка `assetExists()` ходит по
@@ -167,7 +171,7 @@ src/
     assets.js            список путей и метаданные альбома
     scenes/              Boot, Title, Game, Pause, Album, Finale
 tests/                   Playwright-проверки и скриншоты
-.github/workflows/       деплой на GitHub Pages
+docs/github-pages-workflow.yml  опциональный шаблон GitHub Actions
 ```
 
 ## Лицензии и благодарности
