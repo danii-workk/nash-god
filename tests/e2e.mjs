@@ -766,6 +766,8 @@ try {
         buttonVisible: s.handsButton.container.visible,
         buttonLabel: s.handsButton.labelText.text,
         heroX: s.heroX,
+        girlFlip: s.girl.flipX,
+        boyFlip: s.boy.flipX,
       };
     });
     log('  finale ready:', JSON.stringify(f));
@@ -773,6 +775,7 @@ try {
     ok(f.l1 === 'Спасибо за этот год.' && f.l2 === 'Я люблю тебя ♥', 'обе строки напечатаны полностью');
     ok(f.typed === f.len, 'печать дошла до конца');
     ok(f.buttonVisible && f.buttonLabel === 'ВЗЯТЬ ЗА РУКИ', 'кнопка «Взять за руки» появилась');
+    ok(f.girlFlip === true && f.boyFlip === false, 'в момент признания герои смотрят друг на друга');
     await shot('14-finale-dialogue');
     await tap(354, 176);
     await page.waitForFunction(() => window.__nashGod.getScene('Finale')?.phase === 'portal', null, { timeout: 4000 });

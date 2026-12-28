@@ -141,7 +141,8 @@ export default class FinaleScene extends Phaser.Scene {
     this.girl.y = FEET_Y;
     this.girl.setAngle(0);
     this.girl.setScale(1, 1);
-    this.girl.setFlipX(false);
+    // Она подходит и поворачивается к нему — в этот момент они смотрят друг на друга.
+    this.girl.setFlipX(true);
     // Он ждёт её с протянутой рукой.
     this.boy.setTexture('char/boy_offer').setFlipX(false);
     this.tweens.add({ targets: this.bubble, alpha: 1, duration: 350, ease: 'Sine.easeOut' });
@@ -358,14 +359,16 @@ export default class FinaleScene extends Phaser.Scene {
       if (this.heroX >= GIRL_STAND_X) {
         this.heroX = GIRL_STAND_X;
         this.beginDialogue();
+        this.shadowGirl.x = this.heroX;
+      } else {
+        this.girl.x = this.heroX;
+        this.girl.y = FEET_Y + Math.round(Math.sin(this.walkT * 11) * 1.5);
+        const walkKey = `char/girl_walk_${Math.floor(this.walkFrameT) % 8}`;
+        if (this.textures.exists(walkKey) && this.girl.texture.key !== walkKey) this.girl.setTexture(walkKey);
+        this.girl.setAngle(1.5);
+        this.girl.setScale(1, 1);
+        this.shadowGirl.x = this.heroX;
       }
-      this.girl.x = this.heroX;
-      this.girl.y = FEET_Y + Math.round(Math.sin(this.walkT * 11) * 1.5);
-      const walkKey = `char/girl_walk_${Math.floor(this.walkFrameT) % 8}`;
-      if (this.textures.exists(walkKey) && this.girl.texture.key !== walkKey) this.girl.setTexture(walkKey);
-      this.girl.setAngle(1.5);
-      this.girl.setScale(1, 1);
-      this.shadowGirl.x = this.heroX;
     } else if (this.phase === 'greet' || this.phase === 'typing' || this.phase === 'ready') {
       // Лёгкое дыхание героев, пока облачко печатает.
       const b1 = Math.sin(time * 0.0021);
