@@ -55,17 +55,6 @@ const config = {
   scene: [BootScene, TitleScene, GameScene, PauseScene, AlbumScene, FinaleScene],
 };
 
-async function assetExists(url) {
-  try {
-    const res = await fetch(url, { cache: 'no-store' });
-    if (!res.ok) return false;
-    const ct = res.headers.get('content-type') || '';
-    return ct.toLowerCase().startsWith('image/');
-  } catch {
-    return false;
-  }
-}
-
 async function waitForFonts() {
   try {
     if (!document.fonts) return;
@@ -80,13 +69,16 @@ async function waitForFonts() {
 async function boot() {
   await waitForFonts();
 
-  // Необязательные листы альбома: слоты 5_hugs / 6_treats включаются,
-  // если файл реально существует. Проверяем content-type, чтобы dev-сервер
-  // с SPA-fallback не принял index.html за картинку.
-  const optional = {
-    5: await assetExists('album/5_hugs_sheet.png'),
-    6: await assetExists('album/6_treats_sheet.png'),
-  };
+  // Необязательные листы альбома: slots.json генерируется перед dev/build
+  // (scripts/album-slots.mjs) и из process_art.py. Никаких 404-проб в консоли.
+  let optional = { 5: false, 6: false };
+  try {
+    const res = await fetch('album/slots.json', { cache: 'no-store' });
+    if (res.ok) {
+      const data = await res.json();
+      optional = { 5: !!data['5'], 6: !!data['6'] };
+    }
+  } catch { /* слоты просто выключены */ }
   window.__NASH_OPTIONAL_ALBUM__ = optional;
 
   const game = new Phaser.Game(config);

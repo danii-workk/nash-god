@@ -5,6 +5,7 @@
   "description": "«Наш год» — маленькая зимняя история в пикселях",
   "type": "module",
   "scripts": {
+    "predev": "node scripts/album-slots.mjs",
     "dev": "vite --host 0.0.0.0",
     "build": "node scripts/build.mjs",
     "preview": "vite preview --host 0.0.0.0",

@@ -102,8 +102,9 @@ UI, кадры альбома, фоны/слои, иконки; пишет `asse
 1. Подготовь лист из **4 равных кадров в ряд** (лучше широкий, как `art_src/album/4_home_sheet.png` — например 1056×135;
    подойдёт и квадратный, как `1_meet`).
 2. Положи его в `art_src/album/5_hugs_sheet.png` (или `5_*.png`) и/или `art_src/album/6_treats_sheet.png` (или `6_*.png`)
-   и запусти `python tools/process_art.py`. Либо просто положи готовый PNG в `assets/album/5_hugs_sheet.png` /
-   `assets/album/6_treats_sheet.png` и перезагрузи страницу — игра сама проверяет наличие файла.
+   и запусти `python tools/process_art.py` — он скопирует лист и обновит `assets/album/slots.json`.
+   Либо положи готовый PNG сразу в `assets/album/5_hugs_sheet.png` / `6_treats_sheet.png`, выполни
+   `node scripts/album-slots.mjs` (это же делает `npm run dev` и `npm run build`) и перезагрузи страницу.
 3. Для GitHub Pages пересобери и запушь (`npm run build`; деплой выполнится по push в `main`).
 
 Никаких правок кода не нужно: `BootScene` создаёт 4 кадра 248×127 из любого листа (кадрирование по центру),

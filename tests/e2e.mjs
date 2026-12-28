@@ -202,22 +202,23 @@ try {
   });
 
   await step('Клавиатура: бег + прыжок одновременно, инерция', async () => {
-    await page.evaluate(() => window.__nashGod.getScene('Game').debugTeleport(300, 176));
+    // Бежим влево по свободному участку, чтобы не задеть замороженного снежка справа.
+    await page.evaluate(() => window.__nashGod.getScene('Game').debugTeleport(330, 176));
     await page.waitForTimeout(180);
     const start = await playerState();
-    await page.keyboard.down('ArrowRight');
+    await page.keyboard.down('ArrowLeft');
     await page.waitForTimeout(360);
     const run = await playerState();
-    ok(run.x > start.x + 20, 'героиня разгоняется вправо');
+    ok(run.x < start.x - 20, 'героиня разгоняется влево');
     ok(run.onGround === true, 'бежит по земле');
     await page.keyboard.down('Space');
     await page.waitForTimeout(220);
     const air = await playerState();
     await page.keyboard.up('Space');
-    await page.keyboard.up('ArrowRight');
+    await page.keyboard.up('ArrowLeft');
     log(`  run/air: x ${run.x.toFixed(1)} → ${air.x.toFixed(1)}, vx=${air.vx.toFixed(0)}, feet=${air.feet.toFixed(1)}`);
     ok(air.feet < 160, 'в прыжке героиня выше земли');
-    ok(air.x > run.x + 3 || air.vx > 100, 'бег и прыжок работают одновременно');
+    ok(air.x < run.x - 3 || air.vx < -100, 'бег и прыжок работают одновременно');
     await page.waitForTimeout(700);
     const landed = await playerState();
     ok(landed.onGround === true, 'после прыжка героиня приземлилась');

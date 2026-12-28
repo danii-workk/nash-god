@@ -14,6 +14,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const albumDir = path.join(ROOT, 'assets', 'album');
 const dst5 = path.join(albumDir, '5_hugs_sheet.png');
 const dst6 = path.join(albumDir, '6_treats_sheet.png');
+const slotsPath = path.join(albumDir, 'slots.json');
 const src5 = path.join(ROOT, 'art_src', 'album', '2_walk_sheet.png');
 const src6 = path.join(ROOT, 'art_src', 'album', '3_flowers_sheet.png');
 
@@ -26,6 +27,8 @@ for (const dst of [dst5, dst6]) {
 }
 fs.copyFileSync(src5, dst5);
 fs.copyFileSync(src6, dst6);
+const slotsBackup = fs.existsSync(slotsPath) ? fs.readFileSync(slotsPath) : null;
+fs.writeFileSync(slotsPath, JSON.stringify({ 5: true, 6: true }, null, 2) + '\n');
 console.log('Временные листы 5_hugs/6_treats положены в assets/album/');
 
 const browser = await webkit.launch({ headless: true });
@@ -126,6 +129,8 @@ try {
     if (fs.existsSync(dst)) fs.unlinkSync(dst);
   }
   for (const [dst, data] of backups) fs.writeFileSync(dst, data);
+  if (slotsBackup) fs.writeFileSync(slotsPath, slotsBackup);
+  else fs.writeFileSync(slotsPath, JSON.stringify({ 5: false, 6: false }, null, 2) + '\n');
   console.log('Временные листы удалены, assets/album/ восстановлен.');
   console.log('console errors:', errors);
   console.log('page errors:', pageErrors);

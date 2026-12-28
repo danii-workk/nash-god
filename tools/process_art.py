@@ -1903,6 +1903,11 @@ def write_manifest() -> None:
         ],
     }
     (ASSETS / "manifest.webmanifest").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    slots = {
+        "5": (ASSETS / "album" / "5_hugs_sheet.png").exists(),
+        "6": (ASSETS / "album" / "6_treats_sheet.png").exists(),
+    }
+    (ASSETS / "album" / "slots.json").write_text(json.dumps(slots, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (ASSETS / "album" / "README.md").write_text(
         "# Альбом: опциональные сцены 5 и 6\n\n"
         "Сцены 1–4 лежат как отдельные кадры: `assets/album/<сцена>/0.png … 3.png`.\n\n"
@@ -1910,10 +1915,11 @@ def write_manifest() -> None:
         "исходники (лист из 4 равных кадров в ряд):\n\n"
         "- `art_src/album/5_*_sheet.png` → копируется в `assets/album/5_hugs_sheet.png`\n"
         "- `art_src/album/6_*_sheet.png` → копируется в `assets/album/6_treats_sheet.png`\n\n"
-        "Сейчас этих файлов нет — слоты не созданы намеренно (игра может пробовать fetch и молча\n"
-        "оставаться на 4 сценах). Достаточно положить лист с 4 равными кадрами в ряд (любое\n"
+        "Сейчас этих файлов нет — слоты не созданы намеренно. `assets/album/slots.json` хранит\n"
+        "фактическое наличие листов и обновляется этим скриптом; игра не делает 404-проб.\n"
+        "Достаточно положить лист с 4 равными кадрами в ряд (любое\n"
         "соотношение сторон, рекомендуется как у 2–4 сцен: 1056×135 или кратное) и перезапустить\n"
-        "`python tools/process_art.py` (или просто положить готовый `assets/album/5_hugs_sheet.png`).\n\n"
+        "`python tools/process_art.py`; для готового PNG в assets/album/ — `node scripts/album-slots.mjs` и перезагрузка.\n\n"
         "Порядок и подписи сцен 5/6 — на стороне игры; палитра листа может быть любой, но для\n"
         "единого вида лучше прогнать его через `tools/process_art.py`.\n",
         encoding="utf-8")

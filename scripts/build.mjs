@@ -15,4 +15,6 @@ process.env.TMPDIR = tmp;
 
 process.chdir(root);
 const { build } = await import('vite');
+const { writeAlbumSlots } = await import('./album-slots.mjs');
+console.log('album slots:', writeAlbumSlots());
 await build();

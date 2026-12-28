@@ -11,3 +11,4 @@ tests/output/
 playwright-report/
 .env
 .env.*
+tools/__pycache__/
