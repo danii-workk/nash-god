@@ -1,0 +1,22 @@
+{
+  "name": "nash-god",
+  "version": "1.0.0",
+  "private": true,
+  "description": "«Наш год» — маленькая зимняя история в пикселях",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "node scripts/build.mjs",
+    "preview": "vite preview --host 0.0.0.0",
+    "art": "python tools/process_art.py",
+    "test:e2e": "node tests/e2e.mjs"
+  },
+  "dependencies": {
+    "phaser": "3.90.0"
+  },
+  "devDependencies": {
+    "@fontsource/press-start-2p": "^6.0.0",
+    "playwright": "^1.58.0",
+    "vite": "^7.3.1"
+  }
+}
