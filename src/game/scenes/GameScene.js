@@ -992,8 +992,9 @@ export default class GameScene extends Phaser.Scene {
     if (vy < -20) return;
     for (const sp of this.springs) {
       if (time < sp.cooldownUntil) continue;
-      if (Math.abs(this.player.x - sp.x) > 13) continue;
-      if (feet < sp.y - 6 || feet > sp.y + 3) continue;
+      // Чуть более щедрое окно срабатывания, чтобы на медленном кадре не проскочить пружину.
+      if (Math.abs(this.player.x - sp.x) > 18) continue;
+      if (feet < sp.y - 8 || feet > sp.y + 5) continue;
       if (!onGround && vy <= 0 && Math.abs(feet - sp.y) > 3) continue;
       sp.cooldownUntil = time + 260;
       this.player.body.setGravityY(0);
